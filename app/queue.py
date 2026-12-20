@@ -1,0 +1,172 @@
+"""Images and tiles: upload, ordering, next-tile selection, tile actions, history."""
+import random
+import shutil
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+
+from PIL import Image
+
+from . import config, db, tiling
+
+MAX_PIXELS = 200_000_000
+# We enforce our own limit; Pillow's bomb check would fire earlier (~179 MP).
+Image.MAX_IMAGE_PIXELS = None
+EXTS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp", "TIFF": "tif", "BMP": "bmp", "GIF": "gif"}
+
+
+def now_iso() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _inspect(path: Path) -> tuple[int, int, str]:
+    try:
+        with Image.open(path) as im:
+            im.verify()
+        with Image.open(path) as im:
+            w, h, fmt = im.width, im.height, im.format
+    except Exception as e:
+        raise ValueError("The file is not an image Pillow can read") from e
+    if fmt not in EXTS:
+        raise ValueError(f"Unsupported image format {fmt}")
+    if w * h > MAX_PIXELS:
+        raise ValueError(f"Image too large ({w}x{h}); limit is {MAX_PIXELS // 1_000_000} MP")
+    return w, h, EXTS[fmt]
+
+
+def add_image(conn: sqlite3.Connection, src_path: Path, title: str, rows: int, cols: int) -> tuple[int, float]:
+    if not (1 <= rows <= 20 and 1 <= cols <= 20):
+        raise ValueError("Rows and columns must be between 1 and 20")
+    w, h, ext = _inspect(src_path)
+    layout = tiling.plan_layout(w, h, rows, cols,
+                                db.get_setting(conn, "fallback_margin_mm"),
+                                db.get_setting(conn, "pattern_width_mm"))
+    dest = None
+    try:
+        with conn:
+            pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM images").fetchone()[0]
+            cur = conn.execute(
+                "INSERT INTO images(filename, title, rows, cols, tile_orientation, position, created_at) "
+                "VALUES('', ?, ?, ?, ?, ?, ?)",
+                (title, layout.rows, layout.cols, layout.orientation, pos, now_iso()))
+            image_id = cur.lastrowid
+            dest = config.images_dir() / f"{image_id}.{ext}"
+            conn.execute("UPDATE images SET filename=? WHERE id=?", (dest.name, image_id))
+            conn.executemany("INSERT INTO tiles(image_id, row, col) VALUES(?, ?, ?)",
+                             [(image_id, r, c) for r in range(layout.rows) for c in range(layout.cols)])
+            shutil.copyfile(src_path, dest)
+    except Exception:
+        if dest is not None:
+            dest.unlink(missing_ok=True)
+        raise
+    return image_id, tiling.effective_dpi(layout)
+
+
+def delete_image(conn: sqlite3.Connection, image_id: int) -> None:
+    row = conn.execute("SELECT filename FROM images WHERE id=?", (image_id,)).fetchone()
+    if row is None:
+        return
+    with conn:
+        conn.execute("DELETE FROM retry WHERE tile_id IN (SELECT id FROM tiles WHERE image_id=?)", (image_id,))
+        conn.execute("DELETE FROM images WHERE id=?", (image_id,))
+    (config.images_dir() / row["filename"]).unlink(missing_ok=True)
+
+
+def move_image(conn: sqlite3.Connection, image_id: int, direction: Literal["up", "down"]) -> None:
+    me = conn.execute("SELECT id, position FROM images WHERE id=?", (image_id,)).fetchone()
+    if me is None:
+        return
+    op, order = ("<", "DESC") if direction == "up" else (">", "ASC")
+    other = conn.execute(
+        f"SELECT id, position FROM images WHERE status != 'complete' AND position {op} ? "
+        f"ORDER BY position {order} LIMIT 1", (me["position"],)).fetchone()
+    if other is None:
+        return
+    with conn:
+        conn.execute("UPDATE images SET position=? WHERE id=?", (other["position"], me["id"]))
+        conn.execute("UPDATE images SET position=? WHERE id=?", (me["position"], other["id"]))
+
+
+def current_image(conn: sqlite3.Connection) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM images WHERE status != 'complete' ORDER BY position LIMIT 1").fetchone()
+
+
+def next_tile(conn: sqlite3.Connection, rng: random.Random = random) -> sqlite3.Row | None:
+    img = current_image(conn)
+    if img is None:
+        return None
+    # failed tiles first, so a tile that failed stays at the front of the queue
+    failed = conn.execute("SELECT * FROM tiles WHERE image_id=? AND status='failed' "
+                          "ORDER BY row, col LIMIT 1", (img["id"],)).fetchone()
+    if failed:
+        return failed
+    pending = conn.execute("SELECT * FROM tiles WHERE image_id=? AND status='pending' "
+                           "ORDER BY row, col", (img["id"],)).fetchall()
+    if not pending:
+        return None
+    if db.get_setting(conn, "order_mode") == "random":
+        return rng.choice(pending)
+    return pending[0]
+
+
+def _refresh_image(conn: sqlite3.Connection, image_id: int) -> bool:
+    """Set the image's status from its tiles; True if it is complete."""
+    left = conn.execute("SELECT COUNT(*) FROM tiles WHERE image_id=? AND status IN ('pending','failed')",
+                        (image_id,)).fetchone()[0]
+    done = conn.execute("SELECT COUNT(*) FROM tiles WHERE image_id=? AND status='printed'",
+                        (image_id,)).fetchone()[0]
+    if left == 0:
+        conn.execute("UPDATE images SET status='complete', completed_at=COALESCE(completed_at, ?) "
+                     "WHERE id=?", (now_iso(), image_id))
+        return True
+    conn.execute("UPDATE images SET status=?, completed_at=NULL WHERE id=?",
+                 ("active" if done else "queued", image_id))
+    return False
+
+
+def _set_tile(conn, tile_id: int, status: str, printed_at: str | None = None) -> bool:
+    with conn:
+        row = conn.execute("SELECT image_id FROM tiles WHERE id=?", (tile_id,)).fetchone()
+        if row is None:
+            return False
+        conn.execute("UPDATE tiles SET status=?, printed_at=? WHERE id=?", (status, printed_at, tile_id))
+        return _refresh_image(conn, row["image_id"])
+
+
+def mark_printed(conn: sqlite3.Connection, tile_id: int) -> bool:
+    completed = _set_tile(conn, tile_id, "printed", now_iso())
+    if completed:
+        prune_history(conn)
+    return completed
+
+
+def mark_failed(conn: sqlite3.Connection, tile_id: int) -> None:
+    _set_tile(conn, tile_id, "failed")
+
+
+def skip_tile(conn: sqlite3.Connection, tile_id: int) -> bool:
+    completed = _set_tile(conn, tile_id, "skipped")
+    if completed:
+        prune_history(conn)
+    return completed
+
+
+def reprint_tile(conn: sqlite3.Connection, tile_id: int) -> None:
+    _set_tile(conn, tile_id, "pending")
+
+
+def log_job(conn: sqlite3.Connection, tile_id: int, started_at: str, finished_at: str,
+            result: str, message: str) -> None:
+    with conn:
+        conn.execute("INSERT INTO jobs(tile_id, started_at, finished_at, result, message) "
+                     "VALUES(?, ?, ?, ?, ?)", (tile_id, started_at, finished_at, result, message))
+
+
+def prune_history(conn: sqlite3.Connection) -> None:
+    keep = db.get_setting(conn, "history_images")
+    old = conn.execute("SELECT id FROM images WHERE status='complete' "
+                       "ORDER BY completed_at DESC, id DESC LIMIT -1 OFFSET ?", (keep,)).fetchall()
+    for row in old:
+        delete_image(conn, row["id"])

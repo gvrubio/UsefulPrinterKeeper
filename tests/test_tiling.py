@@ -61,3 +61,10 @@ def test_dpi():
 
 def test_label():
     assert tiling.tile_label(3, 1, 1) == "Image 3 – B2"
+
+
+def test_fixed_layout_keeps_choice_with_other_margin():
+    chosen = tiling.plan_layout(9000, 6000, 2, 3, 3, 8)
+    again = tiling.fixed_layout(9000, 6000, chosen.rows, chosen.cols, chosen.orientation, 5, 8)
+    assert (again.rows, again.cols, again.orientation) == (chosen.rows, chosen.cols, chosen.orientation)
+    assert again.tile_w_mm == chosen.tile_w_mm - 4

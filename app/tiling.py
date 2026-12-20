@@ -32,9 +32,17 @@ def plan_layout(img_w: int, img_h: int, rows: int, cols: int,
             mm_per_px = min(c * tw / img_w, r * th / img_h)
             if best is None or mm_per_px > best[0] + 1e-9:
                 best = (mm_per_px, r, c, o, tw, th)
-    mm_per_px, r, c, o, tw, th = best
-    off = ((c * tw - img_w * mm_per_px) / 2, (r * th - img_h * mm_per_px) / 2)
-    return Layout(r, c, o, tw, th, 1 / mm_per_px, off)
+    _, r, c, o, _, _ = best
+    return fixed_layout(img_w, img_h, r, c, o, margin_mm, pattern_mm)
+
+
+def fixed_layout(img_w: int, img_h: int, rows: int, cols: int, orientation: str,
+                 margin_mm: float, pattern_mm: float) -> Layout:
+    """Layout for an already chosen grid and orientation (margins may differ at print time)."""
+    tw, th = image_area_mm(orientation, margin_mm, pattern_mm)
+    mm_per_px = min(cols * tw / img_w, rows * th / img_h)
+    off = ((cols * tw - img_w * mm_per_px) / 2, (rows * th - img_h * mm_per_px) / 2)
+    return Layout(rows, cols, orientation, tw, th, 1 / mm_per_px, off)
 
 
 def tile_rect_mm(layout: Layout, img_w: int, img_h: int, row: int, col: int):
