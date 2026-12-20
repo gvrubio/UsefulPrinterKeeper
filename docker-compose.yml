@@ -13,9 +13,12 @@ services:
     environment:
       # host name or IP you open in the browser, e.g. 192.168.1.50 or printer-keeper.lan
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      HTTP_PORT: ${HTTP_PORT:-80}
+      HTTPS_PORT: ${HTTPS_PORT:-443}
     ports:
-      - "80:80"
-      - "443:443"
+      # change them in .env (HTTP_PORT / HTTPS_PORT) if 80/443 are taken
+      - "${HTTP_PORT:-80}:${HTTP_PORT:-80}"
+      - "${HTTPS_PORT:-443}:${HTTPS_PORT:-443}"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

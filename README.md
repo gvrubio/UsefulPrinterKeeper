@@ -53,7 +53,9 @@ echo "SITE_ADDRESS=192.168.1.50" > .env   # the IP or host name you'll type in t
 docker compose up -d --build
 ```
 
-Caddy only answers for `SITE_ADDRESS`, so open the site with exactly that address. If your
+Caddy only answers for `SITE_ADDRESS`, so open the site with exactly that address. If ports
+80/443 are taken, add `HTTP_PORT=8080` and `HTTPS_PORT=8443` (or any free ports) to `.env` and
+open `https://<address>:8443`. If your
 server's IP changes, edit `.env` and run `docker compose up -d`.
 
 Open `https://192.168.1.50` (use your server's address or host name). The browser will warn

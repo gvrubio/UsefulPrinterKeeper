@@ -9,7 +9,7 @@ same network as the printer.
   - Debian/Ubuntu: `sudo apt install docker.io docker-compose-plugin`
   - Arch: `sudo pacman -S docker docker-compose`
   - Then: `sudo systemctl enable --now docker`
-- Ports **80** and **443** free on the server.
+- Two free ports on the server: **80** and **443** by default, or others of your choice (step 3).
 - `git`.
 
 ## 2. Get the code
@@ -34,6 +34,15 @@ echo "SITE_ADDRESS=192.168.1.50" > .env
 Caddy only answers requests for exactly this address. If you open the server under another
 address, the page stays blank.
 
+**If ports 80/443 are already taken** on the server, choose others and add them to `.env`:
+
+```sh
+echo "HTTP_PORT=8080" >> .env
+echo "HTTPS_PORT=8443" >> .env
+```
+
+You then open `https://<SITE_ADDRESS>:8443`. Plain `http://<SITE_ADDRESS>:8080` redirects there.
+
 ## 4. Start it
 
 ```sh
@@ -43,8 +52,8 @@ docker compose ps        # both "app" and "caddy" should be running
 
 ## 5. First setup
 
-Open `https://<SITE_ADDRESS>`. The certificate is self-signed, so the browser warns once; accept
-it. The setup page asks for:
+Open `https://<SITE_ADDRESS>` (add `:<HTTPS_PORT>` if you changed it). The certificate is
+self-signed, so the browser warns once; accept it. The setup page asks for:
 
 1. a username and password (at least 8 characters),
 2. the printer's IPP address, usually `ipp://<printer-ip>/ipp/print`. To find it, run
@@ -99,7 +108,7 @@ Your data stays in the `upk-data` volume.
 |---|---|
 | Logs | `docker compose logs -f app` |
 | Reset the password | `docker compose exec -it app python -m app.cli reset-password` then `docker compose restart app` |
-| Change the address | edit `.env`, then `docker compose up -d` |
+| Change the address or ports | edit `.env`, then `docker compose up -d` |
 | Backup | see "Data and backups" in the README |
 | Stop | `docker compose down` (keeps the data) |
 | Remove everything, including data | `docker compose down -v` |
@@ -108,6 +117,8 @@ Your data stays in the `upk-data` volume.
 
 - **Blank page or TLS error in the browser:** you opened an address other than `SITE_ADDRESS`.
   Use the exact address, or change `.env` and run `docker compose up -d`.
+- **`address already in use` when starting:** another service uses port 80 or 443. Set
+  `HTTP_PORT` / `HTTPS_PORT` in `.env` (step 3).
 - **`unknown shorthand flag: 'd'`:** the Compose plugin is missing. Install it (step 1).
 - **Printer "unreachable":** check the printer is on, then check that the server can reach it
   (`ping <printer-ip>`). Try `ipps://` instead of `ipp://`, and make sure the path is right
