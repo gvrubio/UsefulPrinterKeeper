@@ -41,11 +41,14 @@ Demo data with generated pictures and a simulated printer.
 
 ## Quick start
 
+Step-by-step instructions, including moving to another server and updating, are in
+[INSTALL.md](INSTALL.md).
+
 You need Docker with the Compose plugin (`docker compose version` must work; on Arch:
 `pacman -S docker-compose`, on Debian/Ubuntu: `apt install docker-compose-plugin`).
 
 ```sh
-git clone <this repository> && cd UsefulPrinterKeeper
+git clone https://github.com/gvrubio/UsefulPrinterKeeper.git && cd UsefulPrinterKeeper
 echo "SITE_ADDRESS=192.168.1.50" > .env   # the IP or host name you'll type in the browser
 docker compose up -d --build
 ```

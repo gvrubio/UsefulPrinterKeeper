@@ -5,3 +5,7 @@ tests
 docs
 data
 **/__pycache__
+backup
+*.tgz
+.env
+UserSpecs.md
