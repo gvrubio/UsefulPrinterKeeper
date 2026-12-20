@@ -29,12 +29,17 @@ It works with any network printer that speaks **IPP** (IPP Everywhere / AirPrint
 
 ## Quick start
 
-You need Docker with the Compose plugin.
+You need Docker with the Compose plugin (`docker compose version` must work; on Arch:
+`pacman -S docker-compose`, on Debian/Ubuntu: `apt install docker-compose-plugin`).
 
 ```sh
 git clone <this repository> && cd UsefulPrinterKeeper
-SITE_ADDRESS=192.168.1.50 docker compose up -d --build   # the address you'll type in the browser
+echo "SITE_ADDRESS=192.168.1.50" > .env   # the IP or host name you'll type in the browser
+docker compose up -d --build
 ```
+
+Caddy only answers for `SITE_ADDRESS`, so open the site with exactly that address. If your
+server's IP changes, edit `.env` and run `docker compose up -d`.
 
 Open `https://192.168.1.50` (use your server's address or host name). The browser will warn
 about the self-signed certificate; accept it. The first visit runs the setup:

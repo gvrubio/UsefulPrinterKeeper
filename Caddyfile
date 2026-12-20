@@ -1,3 +1,8 @@
+{
+	# browsers send no SNI when the site is opened by IP address: use this certificate then
+	default_sni {$SITE_ADDRESS}
+}
+
 {$SITE_ADDRESS} {
 	# self-signed certificate from Caddy's own local CA
 	tls internal
