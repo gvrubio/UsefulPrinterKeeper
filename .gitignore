@@ -1,1 +1,6 @@
 .superpowers/
+.venv/
+/data
+.env
+__pycache__/
+*.egg-info/
