@@ -107,7 +107,8 @@ Your data stays in the `upk-data` volume.
 | What | Command |
 |---|---|
 | Logs | `docker compose logs -f app` |
-| Reset the password | `docker compose exec -it app python -m app.cli reset-password` then `docker compose restart app` |
+| Change the password | Settings → Change password in the web interface |
+| Reset a forgotten password | `docker compose exec -it app python -m app.cli reset-password` then `docker compose restart app` |
 | Change the address or ports | edit `.env`, then `docker compose up -d` |
 | Backup | see "Data and backups" in the README |
 | Stop | `docker compose down` (keeps the data) |

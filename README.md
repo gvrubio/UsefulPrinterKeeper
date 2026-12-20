@@ -83,7 +83,11 @@ Create a bot with [@BotFather](https://t.me/BotFather) to get the token. Send yo
 message, then open `https://api.telegram.org/bot<token>/getUpdates` to read your chat ID. Enter
 both in **Settings** and press **Send Telegram test message**.
 
-## Forgot your password?
+## Changing or resetting the password
+
+To change it, use **Settings → Change password** (you need the current password).
+
+Forgot it? On the server run:
 
 ```sh
 docker compose exec -it app python -m app.cli reset-password

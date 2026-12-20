@@ -510,6 +510,19 @@ def create_app() -> FastAPI:
         flash(request, "Settings saved.")
         return redirect("/settings")
 
+    @app.post("/settings/password")
+    def change_password(request: Request, conn: Conn, user: User, current: Annotated[str, Form()],
+                        new: Annotated[str, Form()], new2: Annotated[str, Form()]):
+        if not auth.check_login(conn, user, current):
+            return settings_page(request, conn, 400, error="Current password is wrong")
+        if len(new) < 8:
+            return settings_page(request, conn, 400, error="New password must be at least 8 characters")
+        if new != new2:
+            return settings_page(request, conn, 400, error="New passwords do not match")
+        auth.set_user(conn, user, new)
+        flash(request, "Password changed.")
+        return redirect("/settings")
+
     @app.post("/settings/telegram-test")
     def telegram_test(request: Request, conn: Conn, user: User):
         from . import notify

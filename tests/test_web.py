@@ -271,3 +271,37 @@ def test_edit_image_bad_values(logged_in):
 
 def test_edit_unknown_image_404(logged_in):
     assert logged_in.get("/images/999/edit").status_code == 404
+
+
+def _pw(c, current="longpass1", new="newpass12", new2=None):
+    return c.post("/settings/password", data={"current": current, "new": new,
+                                              "new2": new if new2 is None else new2})
+
+
+def test_change_password(logged_in):
+    assert "Change password" in logged_in.get("/settings").text
+    r = _pw(logged_in)
+    assert r.status_code == 303 and r.headers["location"] == "/settings"
+    assert "Password changed" in logged_in.get("/settings").text
+    logged_in.post("/logout")
+    assert logged_in.post("/login", data={"username": "gv", "password": "longpass1"}).status_code == 401
+    assert logged_in.post("/login", data={"username": "gv", "password": "newpass12"}).status_code == 303
+
+
+@pytest.mark.parametrize("kw, msg", [
+    ({"current": "wrongpass"}, "Current password is wrong"),
+    ({"new": "short"}, "at least 8 characters"),
+    ({"new2": "different1"}, "do not match"),
+])
+def test_change_password_rejected(logged_in, kw, msg):
+    r = _pw(logged_in, **kw)
+    assert r.status_code == 400 and msg in r.text
+    logged_in.post("/logout")
+    assert logged_in.post("/login", data={"username": "gv", "password": "longpass1"}).status_code == 303
+
+
+def test_change_password_needs_login(client):
+    client.post("/setup", data=SETUP)
+    client.post("/logout")
+    r = _pw(client)
+    assert r.status_code == 303 and r.headers["location"].startswith("/login")

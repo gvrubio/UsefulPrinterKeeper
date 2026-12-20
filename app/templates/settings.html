@@ -1,5 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Settings{% endblock %}
+{% block title %}Settings
+<form method="post" action="/settings/password" class="narrow">
+  <h2>Change password</h2>
+  <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+  <label>New password (at least 8 characters) <input type="password" name="new" minlength="8" autocomplete="new-password" required></label>
+  <label>New password again <input type="password" name="new2" minlength="8" autocomplete="new-password" required></label>
+  <button>Change password</button>
+</form>
+{% endblock %}
 {% block content %}
 <h1>Settings</h1>
 <form method="post" action="/settings" class="narrow">
@@ -34,4 +42,12 @@
   <button>Save</button>
 </form>
 <form method="post" action="/settings/telegram-test"><button class="secondary">Send Telegram test message</button></form>
+
+<form method="post" action="/settings/password" class="narrow">
+  <h2>Change password</h2>
+  <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+  <label>New password (at least 8 characters) <input type="password" name="new" minlength="8" autocomplete="new-password" required></label>
+  <label>New password again <input type="password" name="new2" minlength="8" autocomplete="new-password" required></label>
+  <button>Change password</button>
+</form>
 {% endblock %}
