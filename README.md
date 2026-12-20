@@ -1,5 +1,16 @@
 # UPK - Useful Printer Keeper
 
+> I'm a sysadmin, and sysadmins generally hate printers. For reasons, I had to buy one, so I got
+> the best of the worst: an Epson EcoTank. But I won't print that often, so I need the printer to
+> take care of itself. And I don't want to just waste ink and paper, so I had to make those
+> "maintenance" prints useful.
+>
+> Then I thought: oh! It would be nice to print some cat posters for my house. I don't need them
+> printed quickly, and it makes for a fun project.
+>
+> So now test prints can decorate your house instead of piling up. And if the printer is in an
+> office, you can queue some cheat sheets to gift to your colleagues! :D
+
 Inkjet printers that sit unused dry out their nozzles. UsefulPrinterKeeper prints a page on a
 schedule (for example twice a week), and makes those pages worth keeping: each print is one A4
 tile of a large picture. After a few weeks you have every tile, you trim them and glue them onto a
