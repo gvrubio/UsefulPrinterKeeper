@@ -1,4 +1,5 @@
 """Talk to the printer through CUPS' ipptool (-X gives plist output we can parse)."""
+import os
 import plistlib
 import subprocess
 import tempfile
@@ -7,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 TESTS = Path(__file__).parent / "ipp_tests"
+CUPS_ROOT = Path(__file__).parent / "cups"  # client.conf with TLS options for ipptool
 STATES = {3: "idle", 4: "processing", 5: "stopped"}
 JOB_COMPLETED, JOB_CANCELED, JOB_ABORTED = 9, 7, 8
 
@@ -40,7 +42,8 @@ def run_ipptool(uri: str, test_file: str, file: Path | None = None,
         cmd += ["-d", f"{k}={v}"]
     cmd += [uri, str(TESTS / test_file)]
     try:
-        proc = subprocess.run(cmd, capture_output=True, timeout=timeout + 15)
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout + 15,
+                              env={**os.environ, "CUPS_SERVERROOT": str(CUPS_ROOT)})
     except subprocess.TimeoutExpired as e:
         raise IppError(f"ipptool timed out talking to {uri}") from e
     except FileNotFoundError as e:

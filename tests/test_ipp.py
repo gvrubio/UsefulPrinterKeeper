@@ -160,3 +160,16 @@ def test_borderless_zero_margin_ignored(monkeypatch):
 
 def test_print_job_disables_scaling():
     assert "print-scaling none" in (ipp.TESTS / "print-job.test").read_text()
+
+
+def test_ipptool_uses_bundled_client_conf(monkeypatch):
+    # Epson ET-1910 drops TLS 1.3 connections from CUPS; our client.conf caps TLS at 1.2
+    seen = {}
+
+    def fake(cmd, **kw):
+        seen.update(kw)
+        return subprocess.CompletedProcess(cmd, 0, _plist([ATTRS]), b"")
+    monkeypatch.setattr(ipp.subprocess, "run", fake)
+    ipp.get_printer_info("ipps://x/ipp/print")
+    root = seen["env"]["CUPS_SERVERROOT"]
+    assert "SSLOptions MaxTLS1.2" in (ipp.Path(root) / "client.conf").read_text()

@@ -9,8 +9,9 @@
     <p class="state state-{{ info.state }}">{{ info.state }}{% if info.reasons %}: {{ info.reasons | join(', ') }}{% endif %}</p>
     {% for m in info.markers %}
     <div class="ink"><span>{{ m.name }}</span>
-      <meter min="0" max="100" value="{{ m.level if m.level >= 0 else 0 }}" style="--ink: {{ ink_color(m.color) }}"></meter>
-      <span>{{ m.level ~ '%' if m.level >= 0 else '?' }}</span></div>
+      {% if m.level >= 0 %}
+      <meter min="0" max="100" value="{{ m.level }}" style="--ink: {{ ink_color(m.color) }}"></meter><span>{{ m.level }}%</span>
+      {% else %}<span class="hint">level unknown (printer doesn't measure it)</span><span></span>{% endif %}</div>
     {% endfor %}
     {% endif %}
   </div>
