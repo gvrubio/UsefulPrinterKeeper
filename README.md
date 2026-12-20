@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" alt="UPK - Useful Printer Keeper" width="420"></p>
+
 # UPK - Useful Printer Keeper
 
 > I'm a sysadmin, and sysadmins generally hate printers. For reasons, I had to buy one, so I got

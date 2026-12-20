@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="UPK logo">
+  <rect width="64" height="64" rx="14" fill="#1f2a3a"/>
+  <!-- a sheet of paper shaped like a cat head -->
+  <path d="M13 54V23L17 8.5L27.5 17.5H36.5L47 8.5L51 23V54Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+  <ellipse cx="25" cy="30" rx="3" ry="3.6" fill="#1f2a3a"/>
+  <ellipse cx="39" cy="30" rx="3" ry="3.6" fill="#1f2a3a"/>
+  <path d="M30 36.5h4l-2 2.5z" fill="#ec008c"/>
+  <!-- the test-pattern strip: cyan, magenta, yellow, black -->
+  <rect x="17" y="44" width="7.5" height="6" fill="#00aeef"/>
+  <rect x="24.5" y="44" width="7.5" height="6" fill="#ec008c"/>
+  <rect x="32" y="44" width="7.5" height="6" fill="#ffd400"/>
+  <rect x="39.5" y="44" width="7.5" height="6" fill="#231f20"/>
+</svg>

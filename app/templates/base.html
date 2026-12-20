@@ -3,13 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}UsefulPrinterKeeper{% endblock %}</title>
+<title>{% block title %}UPK - Useful Printer Keeper{% endblock %}</title>
+<link rel="icon" href="/static/favicon.ico" sizes="any">
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="stylesheet" href="/static/style.css">
 {% block head %}{% endblock %}
 </head>
 <body>
 <header>
-  <strong>UsefulPrinterKeeper</strong>
+  <a href="/" class="brand"><img src="/static/logo.svg" alt="" width="28" height="28"><strong>UPK</strong></a>
   {% if user %}
   <nav>
     <a href="/">Dashboard</a>
