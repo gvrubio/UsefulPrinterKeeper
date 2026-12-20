@@ -132,6 +132,8 @@ def _set_tile(conn, tile_id: int, status: str, printed_at: str | None = None) ->
         if row is None:
             return False
         conn.execute("UPDATE tiles SET status=?, printed_at=? WHERE id=?", (status, printed_at, tile_id))
+        if status in ("printed", "skipped"):
+            conn.execute("DELETE FROM retry WHERE tile_id=?", (tile_id,))
         return _refresh_image(conn, row["image_id"])
 
 
