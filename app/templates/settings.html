@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<form method="post" action="/settings" class="narrow">
+  <h2>Printer</h2>
+  <label>IPP address <input name="printer_uri" value="{{ s.printer_uri }}" placeholder="ipp://printer.local/ipp/print" required></label>
+  <label>Fallback margin (mm), used when the printer doesn't report one
+    <input type="number" step="0.1" name="fallback_margin_mm" value="{{ s.fallback_margin_mm }}"></label>
+
+  <h2>Schedule</h2>
+  <label>Timezone
+    <select name="timezone">{% for tz in timezones %}<option {% if tz == s.timezone %}selected{% endif %}>{{ tz }}</option>{% endfor %}</select>
+  </label>
+  {% set sel_days = sched_days %}{% set sel_time = sched_time %}
+  {% include "_schedule.html" %}
+  <label>Tile order
+    <select name="order_mode">
+      <option value="row" {% if s.order_mode == 'row' %}selected{% endif %}>Row by row</option>
+      <option value="random" {% if s.order_mode == 'random' %}selected{% endif %}>Random</option>
+    </select>
+  </label>
+
+  <h2>Tiles</h2>
+  <label>Test pattern width (mm) <input type="number" step="0.5" name="pattern_width_mm" value="{{ s.pattern_width_mm }}"></label>
+  <label>Minimum DPI before warning <input type="number" name="min_dpi" value="{{ s.min_dpi }}"></label>
+  <label>Default rows <input type="number" name="default_rows" min="1" max="20" value="{{ s.default_rows }}"></label>
+  <label>Default columns <input type="number" name="default_cols" min="1" max="20" value="{{ s.default_cols }}"></label>
+
+  <h2>Telegram</h2>
+  <label>Bot token <input name="telegram_token" autocomplete="off" placeholder="{{ 'saved, leave blank to keep' if has_token else '' }}"></label>
+  <label>Chat ID <input name="telegram_chat_id" value="{{ s.telegram_chat_id }}"></label>
+
+  <button>Save</button>
+</form>
+<form method="post" action="/settings/telegram-test"><button class="secondary">Send Telegram test message</button></form>
+{% endblock %}

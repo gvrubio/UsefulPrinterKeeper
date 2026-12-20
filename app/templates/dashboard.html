@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block head %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block content %}
+<section class="status">
+  <div>
+    <h2>Printer</h2>
+    {% if not info %}<p>No printer configured. <a href="/settings">Settings</a></p>
+    {% else %}
+    <p class="state state-{{ info.state }}">{{ info.state }}{% if info.reasons %}: {{ info.reasons | join(', ') }}{% endif %}</p>
+    {% for m in info.markers %}
+    <div class="ink"><span>{{ m.name }}</span>
+      <meter min="0" max="100" value="{{ m.level if m.level >= 0 else 0 }}" style="--ink: {{ ink_color(m.color) }}"></meter>
+      <span>{{ m.level ~ '%' if m.level >= 0 else '?' }}</span></div>
+    {% endfor %}
+    {% endif %}
+  </div>
+  <div>
+    <h2>Schedule</h2>
+    <p>Next print: {{ next_run or 'not scheduled yet' }}</p>
+    {% if retry %}<p class="error">Last print failed; retrying until {{ retry_until }}.</p>{% endif %}
+    {% if last_job %}<p>Last job: {{ label(last_job.image_id, last_job.row, last_job.col) }},
+      {{ 'OK' if last_job.result == 'ok' else 'failed: ' ~ last_job.message }} ({{ last_job_at }})</p>{% endif %}
+    <form method="post" action="/print-next"><button {% if busy %}disabled{% endif %}>
+      {{ 'Printing…' if busy else 'Print next tile now' }}</button></form>
+  </div>
+</section>
+
+{% if puzzle %}
+<section>
+  <h1>{{ puzzle.image.title }} <small>{{ puzzle.size_cm }} · {{ puzzle.dpi }} DPI</small></h1>
+  <div class="poster" style="aspect-ratio: {{ puzzle.aspect }}">
+    <img src="/images/{{ puzzle.image.id }}/thumb.jpg" alt="" style="{{ puzzle.img_style }}">
+    <div class="grid" style="grid-template-columns: repeat({{ puzzle.image.cols }}, 1fr); grid-template-rows: repeat({{ puzzle.image.rows }}, 1fr)">
+      {% for x in puzzle.tiles %}
+      <a class="tile tile-{{ x.t.status }}{% if next_tile and next_tile.id == x.t.id %} tile-next{% endif %}" href="/tiles/{{ x.t.id }}"
+         title="{{ x.label }}: {{ x.t.status }}{% if x.printed %} {{ x.printed }}{% endif %}">
+        <span>{{ x.label }}</span><small>{{ x.t.status }}{% if x.printed %}<br>{{ x.printed }}{% endif %}</small>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  <p class="legend"><span class="tile-pending">pending</span> <span class="tile-printed">printed</span>
+    <span class="tile-failed">failed</span> <span class="tile-skipped">skipped</span> · click a tile to preview it</p>
+</section>
+{% else %}
+<p>The queue is empty. <a href="/images">Upload an image</a>.</p>
+{% endif %}
+
+{% if upcoming %}
+<section>
+  <h2>Up next</h2>
+  <ol>{% for im in upcoming %}<li>{{ im.title }} ({{ im.rows }}×{{ im.cols }})</li>{% endfor %}</ol>
+  <p><a href="/images">Reorder</a></p>
+</section>
+{% endif %}
+{% endblock %}

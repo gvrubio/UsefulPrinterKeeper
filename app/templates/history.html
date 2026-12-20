@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block content %}
+<h1>History</h1>
+<h2>Finished images</h2>
+<ul>{% for im, at in done %}<li><a href="/images/{{ im.id }}/thumb.jpg">{{ im.title }}</a>, completed {{ at }}</li>
+{% else %}<li>None yet.</li>{% endfor %}</ul>
+<h2>Print jobs</h2>
+<table>
+  <thead><tr><th>When</th><th>Image</th><th>Tile</th><th>Result</th></tr></thead>
+  <tbody>
+  {% for j, at, label in jobs %}
+  <tr><td>{{ at }}</td><td>{{ j.title }}</td><td><a href="/tiles/{{ j.tile_id }}">{{ label }}</a></td>
+      <td {% if j.result != 'ok' %}class="error"{% endif %}>{{ 'OK' if j.result == 'ok' else j.message }}</td></tr>
+  {% else %}<tr><td colspan="4">No print jobs yet.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

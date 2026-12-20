@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ label }}{% endblock %}
+{% block content %}
+<h1>{{ label }} <small>{{ image.title }}</small></h1>
+<p>Status: <strong>{{ tile.status }}</strong>{% if printed %}, printed {{ printed }}{% endif %}</p>
+<div class="actions">
+  <form method="post" action="/tiles/{{ tile.id }}/print-now"><button>Print now</button></form>
+  {% if tile.status in ('pending', 'failed') %}
+  <form method="post" action="/tiles/{{ tile.id }}/skip"><button class="secondary">Skip</button></form>
+  {% else %}
+  <form method="post" action="/tiles/{{ tile.id }}/reprint"><button class="secondary">Queue for reprint</button></form>
+  {% endif %}
+</div>
+<img class="preview" src="/tiles/{{ tile.id }}/preview.jpg" alt="Preview of {{ label }} with test pattern">
+{% if jobs %}
+<h2>Print jobs</h2>
+<ul>{% for j, at in jobs %}<li>{{ at }}: {{ 'OK' if j.result == 'ok' else 'failed: ' ~ j.message }}</li>{% endfor %}</ul>
+{% endif %}
+<p><a href="/">Back</a></p>
+{% endblock %}

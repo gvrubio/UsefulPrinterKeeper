@@ -11,6 +11,10 @@ def images_dir() -> Path:
     return data_dir() / "images"
 
 
+def thumbs_dir() -> Path:
+    return data_dir() / "thumbs"
+
+
 def db_path() -> Path:
     return data_dir() / "upk.sqlite3"
 

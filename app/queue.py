@@ -71,6 +71,7 @@ def delete_image(conn: sqlite3.Connection, image_id: int) -> None:
         conn.execute("DELETE FROM retry WHERE tile_id IN (SELECT id FROM tiles WHERE image_id=?)", (image_id,))
         conn.execute("DELETE FROM images WHERE id=?", (image_id,))
     (config.images_dir() / row["filename"]).unlink(missing_ok=True)
+    (config.thumbs_dir() / f"{image_id}.jpg").unlink(missing_ok=True)
 
 
 def move_image(conn: sqlite3.Connection, image_id: int, direction: Literal["up", "down"]) -> None:

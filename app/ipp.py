@@ -63,9 +63,9 @@ def _attrs(result: dict) -> dict:
     return merged
 
 
-def get_printer_info(uri: str) -> PrinterInfo:
+def get_printer_info(uri: str, timeout: int = 20) -> PrinterInfo:
     try:
-        a = _attrs(run_ipptool(uri, "get-attrs.test", timeout=20))
+        a = _attrs(run_ipptool(uri, "get-attrs.test", timeout=timeout))
     except IppError as e:
         return PrinterInfo("unreachable", [str(e)], [], None, [])
     sides = [_list(a.get(f"media-{s}-margin-supported")) for s in ("top", "bottom", "left", "right")]

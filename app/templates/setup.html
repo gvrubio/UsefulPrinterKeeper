@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Setup{% endblock %}
+{% block content %}
+<h1>First setup</h1>
+<form method="post" action="/setup" class="narrow">
+  <h2>Account</h2>
+  <label>Username <input name="username" value="{{ form.username or '' }}" autocomplete="username" required></label>
+  <label>Password (8+ characters) <input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+  <label>Repeat password <input type="password" name="password2" minlength="8" autocomplete="new-password" required></label>
+
+  <h2>Printer</h2>
+  <label>IPP address <input name="printer_uri" value="{{ form.printer_uri or '' }}" placeholder="ipp://printer.local/ipp/print" required></label>
+
+  <h2>Schedule</h2>
+  <label>Timezone
+    <select name="timezone" required>
+      {% for tz in timezones %}<option {% if tz == (form.timezone or 'Europe/Madrid') %}selected{% endif %}>{{ tz }}</option>{% endfor %}
+    </select>
+  </label>
+  {% set sel_days = (form.days or ['0', '3']) | map('int') | list %}
+  {% set sel_time = form.time or '10:00' %}
+  {% include "_schedule.html" %}
+
+  <h2>Telegram (optional)</h2>
+  <label>Bot token <input name="telegram_token" autocomplete="off"></label>
+  <label>Chat ID <input name="telegram_chat_id" value="{{ form.telegram_chat_id or '' }}"></label>
+
+  <button>Save and start</button>
+</form>
+{% endblock %}

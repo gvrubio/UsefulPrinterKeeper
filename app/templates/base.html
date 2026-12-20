@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}UsefulPrinterKeeper{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+<header>
+  <strong>UsefulPrinterKeeper</strong>
+  {% if user %}
+  <nav>
+    <a href="/">Dashboard</a>
+    <a href="/images">Images</a>
+    <a href="/settings">Settings</a>
+    <a href="/history">History</a>
+    <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main>
+  {% for f in flashes %}<p class="flash">{{ f }}</p>{% endfor %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

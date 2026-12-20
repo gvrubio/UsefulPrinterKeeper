@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Images{% endblock %}
+{% block content %}
+<h1>Images</h1>
+<form method="post" action="/images" enctype="multipart/form-data" class="upload">
+  <label>Image <input type="file" name="file" accept="image/*" required></label>
+  <label>Title <input name="title" placeholder="from file name"></label>
+  <label>Rows <input type="number" name="rows" min="1" max="20" value="{{ rows }}"></label>
+  <label>Columns <input type="number" name="cols" min="1" max="20" value="{{ cols }}"></label>
+  <button>Upload</button>
+</form>
+<p class="hint">The grid may be turned (e.g. 2×3 → 3×2) and each sheet set to portrait or landscape, whichever prints the image biggest.</p>
+
+<table>
+  <thead><tr><th></th><th>Title</th><th>Grid</th><th>Poster</th><th>DPI</th><th>Progress</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for x in items %}
+  <tr>
+    <td><img class="thumb" src="/images/{{ x.im.id }}/thumb.jpg" alt=""></td>
+    <td>{{ x.im.title }}</td>
+    <td>{{ x.im.rows }}×{{ x.im.cols }} {{ 'portrait' if x.im.tile_orientation == 'P' else 'landscape' }}</td>
+    <td>{{ x.size }}</td>
+    <td {% if x.low %}class="error" title="Below {{ min_dpi }} DPI"{% endif %}>{{ x.dpi }}{% if x.low %} DPI low{% endif %}</td>
+    <td>{{ x.done }}/{{ x.total }}</td>
+    <td>{{ x.im.status }}</td>
+    <td class="actions">
+      {% if x.im.status != 'complete' %}
+      <form method="post" action="/images/{{ x.im.id }}/up"><button class="secondary" aria-label="Move up">↑</button></form>
+      <form method="post" action="/images/{{ x.im.id }}/down"><button class="secondary" aria-label="Move down">↓</button></form>
+      {% endif %}
+      <form method="post" action="/images/{{ x.im.id }}/delete" onsubmit="return confirm('Delete {{ x.im.title|e }}?')"><button class="danger">Delete</button></form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8">No images yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

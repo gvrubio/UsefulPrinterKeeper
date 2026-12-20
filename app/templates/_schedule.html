@@ -1,0 +1,8 @@
+<fieldset>
+  <legend>Print days</legend>
+  {% for d in days %}
+  <label class="check"><input type="checkbox" name="days" value="{{ loop.index0 }}"
+    {% if loop.index0 in sel_days %}checked{% endif %}> {{ d }}</label>
+  {% endfor %}
+</fieldset>
+<label>Print time (24 h) <input type="time" name="time" value="{{ sel_time }}" required></label>
