@@ -204,3 +204,30 @@ def test_settings_rejects_bad_values(logged_in):
 
 def test_history(logged_in):
     assert logged_in.get("/history").status_code == 200
+
+
+def test_oversized_upload_rejected_before_auth(client, monkeypatch):
+    # I3: body size checked from Content-Length before the multipart body is parsed
+    from app import web
+    monkeypatch.setattr(web, "MAX_REQUEST_BYTES", 1000)
+    r = client.post("/images", files={"file": ("x.jpg", b"0" * 5000, "image/jpeg")})
+    assert r.status_code == 413
+
+
+def test_print_now_while_busy_says_busy(logged_in):
+    # M3
+    import asyncio
+    lock = scheduler.PRINT_LOCK
+    loop = asyncio.new_event_loop()
+    loop.run_until_complete(lock.acquire())
+    try:
+        logged_in.post("/print-next")
+        assert "already printing" in logged_in.get("/").text
+    finally:
+        lock.release()
+        loop.close()
+
+
+def test_caddy_limits_body():
+    from pathlib import Path
+    assert "max_size" in Path("Caddyfile").read_text()

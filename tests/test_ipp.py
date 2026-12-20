@@ -120,3 +120,43 @@ def test_print_rejected(monkeypatch):
     monkeypatch.setattr(ipp.subprocess, "run", FakeRun((1, _plist([], ok=False, status="client-error-document-format-not-supported"))))
     with pytest.raises(ipp.IppError, match="document-format-not-supported"):
         ipp.print_and_wait("ipp://x", b"data", "image/jpeg", "tile", poll_s=0)
+
+
+# --- final review fixes ---
+
+def test_poll_error_is_transient(monkeypatch):
+    # I1: a failed status poll after the job was accepted must not fail the print
+    fake = FakeRun((0, _plist([{"job-id": 7}])),
+                   (1, _plist([], ok=False, status="server-error-service-unavailable")),
+                   (0, _plist([{"job-state": 9}])))
+    monkeypatch.setattr(ipp.subprocess, "run", fake)
+    ipp.print_and_wait("ipp://x", b"data", "image/jpeg", "tile", poll_s=0)
+
+
+def test_job_not_found_counts_as_completed(monkeypatch):
+    # I1: printer purged the finished job
+    fake = FakeRun((0, _plist([{"job-id": 7}])),
+                   (1, _plist([], ok=False, status="client-error-not-found")))
+    monkeypatch.setattr(ipp.subprocess, "run", fake)
+    ipp.print_and_wait("ipp://x", b"data", "image/jpeg", "tile", poll_s=0)
+
+
+def test_timeout_cancels_job(monkeypatch):
+    # I1: don't leave a queued copy on the printer when we give up and retry later
+    fake = FakeRun((0, _plist([{"job-id": 7}])), (0, _plist([{"job-state": 6}])))
+    monkeypatch.setattr(ipp.subprocess, "run", fake)
+    with pytest.raises(ipp.IppError, match="timed out"):
+        ipp.print_and_wait("ipp://x", b"data", "image/jpeg", "tile", poll_s=0, timeout_s=0)
+    assert any("cancel-job.test" in " ".join(c) for c in fake.calls)
+
+
+def test_borderless_zero_margin_ignored(monkeypatch):
+    # M1: a printer listing 0 (borderless) and 300 keeps the 3 mm normal margin
+    attrs = {**ATTRS, "media-top-margin-supported": [0, 300], "media-bottom-margin-supported": [0, 300],
+             "media-left-margin-supported": [0, 300], "media-right-margin-supported": [0, 300]}
+    monkeypatch.setattr(ipp.subprocess, "run", FakeRun((0, _plist([attrs]))))
+    assert ipp.get_printer_info("ipp://x").margins_mm == 3.0
+
+
+def test_print_job_disables_scaling():
+    assert "print-scaling none" in (ipp.TESTS / "print-job.test").read_text()

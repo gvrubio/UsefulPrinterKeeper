@@ -1,6 +1,7 @@
 """Web interface: setup wizard, login, puzzle view, queue, printer status, settings, history."""
 import asyncio
 import contextlib
+import logging
 import os
 import re
 import tempfile
@@ -21,7 +22,9 @@ from . import auth, config, db, ipp, queue, render, scheduler, tiling
 HERE = Path(__file__).parent
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 1024 * 1024  # file + form fields
 templates = Jinja2Templates(directory=HERE / "templates")
+log = logging.getLogger(__name__)
 
 
 class SetupRequired(Exception):
@@ -117,11 +120,18 @@ def image_dims(image) -> tuple[int, int]:
         return im.width, im.height
 
 
+def image_margins(conn, image) -> tuple[float, float]:
+    """Margin and pattern width the image's tiles are (or will be) printed with."""
+    margin = image["margin_mm"]
+    if margin is None:
+        margin = db.get_setting(conn, "fallback_margin_mm")
+    return margin, image["pattern_mm"]
+
+
 def puzzle(conn, image) -> dict:
     w, h = image_dims(image)
-    lay = tiling.fixed_layout(w, h, image["rows"], image["cols"], image["tile_orientation"],
-                              db.get_setting(conn, "fallback_margin_mm"),
-                              db.get_setting(conn, "pattern_width_mm"))
+    margin, pattern_mm = image_margins(conn, image)
+    lay = tiling.fixed_layout(w, h, image["rows"], image["cols"], image["tile_orientation"], margin, pattern_mm)
     pw, ph = lay.cols * lay.tile_w_mm, lay.rows * lay.tile_h_mm
     iw, ih = w / lay.scale_px_per_mm, h / lay.scale_px_per_mm
     tiles = conn.execute("SELECT * FROM tiles WHERE image_id=? ORDER BY row, col", (image["id"],)).fetchall()
@@ -164,6 +174,13 @@ def create_app() -> FastAPI:
                        same_site="lax", https_only=not os.environ.get("UPK_INSECURE_COOKIE"),
                        max_age=30 * 24 * 3600)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+
+    @app.middleware("http")
+    async def limit_body(request: Request, call_next):
+        # checked before FastAPI parses (and spools) a multipart body, even for anonymous requests
+        if int(request.headers.get("content-length") or 0) > MAX_REQUEST_BYTES:
+            return Response("Request too large", status_code=413)
+        return await call_next(request)
     background: set[asyncio.Task] = set()
 
     @app.exception_handler(SetupRequired)
@@ -174,16 +191,23 @@ def create_app() -> FastAPI:
     async def _login(request, exc):
         return redirect(f"/login?next={exc.next_path}")
 
-    def start_print(tile_id: int | None) -> None:
+    def start_print(request: Request, tile_id: int | None) -> None:
+        if scheduler.PRINT_LOCK.locked():
+            flash(request, "The printer is already printing a tile; try again when it is done.")
+            return
+
         async def job():
             c = db.connect()
             try:
                 await scheduler.print_tile(c, tile_id)
+            except Exception:
+                log.exception("manual print failed")
             finally:
                 c.close()
         task = asyncio.create_task(job())
         background.add(task)
         task.add_done_callback(background.discard)
+        flash(request, "Printing… refresh in a minute to see the result.")
 
     # ----- setup & login -----
 
@@ -268,8 +292,7 @@ def create_app() -> FastAPI:
 
     @app.post("/print-next")
     async def print_next(request: Request, user: User):
-        start_print(None)
-        flash(request, "Printing the next tile… refresh in a minute to see the result.")
+        start_print(request, None)
         return redirect("/")
 
     # ----- tiles -----
@@ -293,8 +316,7 @@ def create_app() -> FastAPI:
     @app.get("/tiles/{tile_id}/preview.jpg")
     async def tile_preview(conn: Conn, user: User, tile_id: int):
         tile, image = get_tile(conn, tile_id)
-        margin = db.get_setting(conn, "fallback_margin_mm")
-        pattern_mm = db.get_setting(conn, "pattern_width_mm")
+        margin, pattern_mm = image_margins(conn, image)
 
         def make() -> bytes:
             with Image.open(config.images_dir() / image["filename"]) as src:
@@ -312,8 +334,7 @@ def create_app() -> FastAPI:
     @app.post("/tiles/{tile_id}/print-now")
     async def tile_print_now(request: Request, conn: Conn, user: User, tile_id: int):
         get_tile(conn, tile_id)
-        start_print(tile_id)
-        flash(request, "Printing… refresh in a minute to see the result.")
+        start_print(request, tile_id)
         return redirect(f"/tiles/{tile_id}")
 
     @app.post("/tiles/{tile_id}/skip")

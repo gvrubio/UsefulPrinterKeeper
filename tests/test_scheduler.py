@@ -168,3 +168,34 @@ def test_skip_cancels_pending_retry(conn, env):
     tile_id = _retry(conn)["tile_id"]
     queue.skip_tile(conn, tile_id)
     assert _retry(conn) is None
+
+
+def test_layout_locked_per_image(conn, env, monkeypatch):
+    # I2: changing pattern width / printer margin mid-image must not change the tiles
+    from app import render
+    seen = []
+    real = render.render_page
+
+    def spy(src, layout, image_id, row, col, margin_mm, pattern_mm, dpi=300):
+        seen.append((margin_mm, pattern_mm, layout.tile_w_mm))
+        return real(src, layout, image_id, row, col, margin_mm, pattern_mm, dpi)
+    monkeypatch.setattr(render, "render_page", spy)
+    env["info"] = ipp.PrinterInfo("idle", [], ["image/jpeg"], 3.4, [])
+    run(scheduler.print_tile(conn, now=T0))
+    db.set_setting(conn, "pattern_width_mm", 12.0)
+    env["info"] = ipp.PrinterInfo("idle", [], ["image/jpeg"], 5.0, [])
+    run(scheduler.print_tile(conn, now=T0))
+    assert seen[0] == seen[1] == (3.4, 8.0, seen[0][2])
+
+
+def test_busy_does_not_lose_scheduled_slot(conn, env):
+    # M3
+    db.set_setting(conn, "next_run", T0.isoformat())
+
+    async def go():
+        async with scheduler.PRINT_LOCK:
+            await scheduler.tick(conn, T0)
+    run(go())
+    assert datetime.fromisoformat(db.get_setting(conn, "next_run")) == T0
+    run(scheduler.tick(conn, T0))
+    assert len(env["printed"]) == 1

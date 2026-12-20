@@ -133,3 +133,25 @@ def test_prune_keeps_six(conn, sample_image):
     assert left == ids[2:]
     assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 6
     assert len(list(config.images_dir().iterdir())) == 6
+
+
+def test_exif_orientation_applied(conn, tmp_path):
+    # I4: phone photo stored landscape with Orientation=6 is really portrait
+    from PIL import Image
+    p = tmp_path / "phone.jpg"
+    im = Image.new("RGB", (300, 200), (1, 2, 3))
+    exif = im.getexif()
+    exif[0x0112] = 6
+    im.save(p, exif=exif)
+    image_id, _ = queue.add_image(conn, p, "Phone", 1, 1)
+    fn = conn.execute("SELECT filename FROM images WHERE id=?", (image_id,)).fetchone()[0]
+    with Image.open(config.images_dir() / fn) as stored:
+        assert stored.size == (200, 300)
+
+
+def test_pattern_width_locked_at_upload(conn, sample_image):
+    # I2
+    image_id, _ = queue.add_image(conn, sample_image(3000, 2000), "A", 2, 3)
+    db.set_setting(conn, "pattern_width_mm", 12.0)
+    img = conn.execute("SELECT * FROM images WHERE id=?", (image_id,)).fetchone()
+    assert img["pattern_mm"] == 8.0 and img["margin_mm"] is None

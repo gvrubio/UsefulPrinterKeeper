@@ -11,6 +11,7 @@
     GROUP job-attributes-tag
     ATTR keyword media iso_a4_210x297mm
     ATTR keyword print-color-mode color
+    ATTR keyword print-scaling none
     FILE $filename
     STATUS successful-ok
     STATUS successful-ok-ignored-or-substituted-attributes

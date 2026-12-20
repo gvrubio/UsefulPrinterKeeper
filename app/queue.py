@@ -1,12 +1,13 @@
 """Images and tiles: upload, ordering, next-tile selection, tile actions, history."""
 import random
+import secrets
 import shutil
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from . import config, db, tiling
 
@@ -20,46 +21,58 @@ def now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def _inspect(path: Path) -> tuple[int, int, str]:
+def _inspect(path: Path) -> tuple[int, int, str, int]:
+    """Width, height (after EXIF rotation), file extension, EXIF orientation."""
     try:
         with Image.open(path) as im:
             im.verify()
         with Image.open(path) as im:
             w, h, fmt = im.width, im.height, im.format
+            orientation = im.getexif().get(0x0112, 1)
     except Exception as e:
         raise ValueError("The file is not an image Pillow can read") from e
     if fmt not in EXTS:
         raise ValueError(f"Unsupported image format {fmt}")
     if w * h > MAX_PIXELS:
         raise ValueError(f"Image too large ({w}x{h}); limit is {MAX_PIXELS // 1_000_000} MP")
-    return w, h, EXTS[fmt]
+    if orientation in (5, 6, 7, 8):  # rotated 90°: phone photos
+        w, h = h, w
+    return w, h, EXTS[fmt], orientation
+
+
+def _store(src: Path, dest: Path, orientation: int) -> None:
+    if orientation == 1:
+        shutil.copyfile(src, dest)
+        return
+    with Image.open(src) as im:
+        fixed = ImageOps.exif_transpose(im)
+        fixed.save(dest, im.format, **({"quality": 95} if im.format == "JPEG" else {}))
 
 
 def add_image(conn: sqlite3.Connection, src_path: Path, title: str, rows: int, cols: int) -> tuple[int, float]:
     if not (1 <= rows <= 20 and 1 <= cols <= 20):
         raise ValueError("Rows and columns must be between 1 and 20")
-    w, h, ext = _inspect(src_path)
-    layout = tiling.plan_layout(w, h, rows, cols,
-                                db.get_setting(conn, "fallback_margin_mm"),
-                                db.get_setting(conn, "pattern_width_mm"))
-    dest = None
+    w, h, ext, orientation = _inspect(src_path)
+    pattern_mm = db.get_setting(conn, "pattern_width_mm")
+    layout = tiling.plan_layout(w, h, rows, cols, db.get_setting(conn, "fallback_margin_mm"), pattern_mm)
+    # copy before the transaction: a long copy must not hold the database write lock
+    staged = config.images_dir() / f"upload-{secrets.token_hex(8)}.{ext}"
     try:
+        _store(src_path, staged, orientation)
         with conn:
             pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM images").fetchone()[0]
             cur = conn.execute(
-                "INSERT INTO images(filename, title, rows, cols, tile_orientation, position, created_at) "
-                "VALUES('', ?, ?, ?, ?, ?, ?)",
-                (title, layout.rows, layout.cols, layout.orientation, pos, now_iso()))
+                "INSERT INTO images(filename, title, rows, cols, tile_orientation, pattern_mm, "
+                "position, created_at) VALUES('', ?, ?, ?, ?, ?, ?, ?)",
+                (title, layout.rows, layout.cols, layout.orientation, pattern_mm, pos, now_iso()))
             image_id = cur.lastrowid
             dest = config.images_dir() / f"{image_id}.{ext}"
             conn.execute("UPDATE images SET filename=? WHERE id=?", (dest.name, image_id))
             conn.executemany("INSERT INTO tiles(image_id, row, col) VALUES(?, ?, ?)",
                              [(image_id, r, c) for r in range(layout.rows) for c in range(layout.cols)])
-            shutil.copyfile(src_path, dest)
-    except Exception:
-        if dest is not None:
-            dest.unlink(missing_ok=True)
-        raise
+        staged.replace(dest)
+    finally:
+        staged.unlink(missing_ok=True)
     return image_id, tiling.effective_dpi(layout)
 
 

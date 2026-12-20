@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS images (
     id INTEGER PRIMARY KEY, filename TEXT NOT NULL, title TEXT NOT NULL,
     rows INTEGER NOT NULL, cols INTEGER NOT NULL,
     tile_orientation TEXT NOT NULL CHECK (tile_orientation IN ('P','L')),
+    margin_mm REAL, pattern_mm REAL NOT NULL DEFAULT 8,  -- locked so all tiles line up
     position INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','active','complete')),
     created_at TEXT NOT NULL, completed_at TEXT);
@@ -33,9 +34,10 @@ CREATE TABLE IF NOT EXISTS retry (
 def connect() -> sqlite3.Connection:
     config.images_dir().mkdir(parents=True, exist_ok=True)
     # check_same_thread=False: the web app hands the connection to worker threads.
-    conn = sqlite3.connect(config.db_path(), check_same_thread=False)
+    conn = sqlite3.connect(config.db_path(), check_same_thread=False, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
     return conn
 

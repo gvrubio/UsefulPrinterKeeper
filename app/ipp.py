@@ -69,7 +69,8 @@ def get_printer_info(uri: str, timeout: int = 20) -> PrinterInfo:
     except IppError as e:
         return PrinterInfo("unreachable", [str(e)], [], None, [])
     sides = [_list(a.get(f"media-{s}-margin-supported")) for s in ("top", "bottom", "left", "right")]
-    margins = [min(v) for v in sides if v]
+    # ignore 0 (borderless): we don't request borderless printing
+    margins = [min(x for x in v if x > 0) for v in sides if any(x > 0 for x in v)]
     names, colors, levels = (_list(a.get(k)) for k in ("marker-names", "marker-colors", "marker-levels"))
     markers = [{"name": n,
                 "color": colors[i] if i < len(colors) else "",
@@ -108,14 +109,25 @@ def print_and_wait(uri: str, data: bytes, fmt: str, job_name: str,
     job_id = _attrs(res).get("job-id")
     if job_id is None:
         raise IppError("printer did not return a job id")
+    # From here on the job is on the printer: a failed poll must not cause a reprint.
     deadline = time.monotonic() + timeout_s
+    state = None
     while True:
-        state = _attrs(run_ipptool(uri, "get-job.test", defines={"job_id": job_id},
-                                   timeout=30)).get("job-state")
+        try:
+            state = _attrs(run_ipptool(uri, "get-job.test", defines={"job_id": job_id},
+                                       timeout=30)).get("job-state")
+        except IppError as e:
+            if "not-found" in str(e):
+                return  # the printer already purged the finished job
+            # transient (Wi-Fi blip, printer asleep): keep polling until the deadline
         if state == JOB_COMPLETED:
             return
         if state in (JOB_CANCELED, JOB_ABORTED):
             raise IppError(f"job {job_id} was {'canceled' if state == JOB_CANCELED else 'aborted'}")
         if time.monotonic() >= deadline:
+            try:  # don't leave a queued copy that would print next to the retry
+                run_ipptool(uri, "cancel-job.test", defines={"job_id": job_id}, timeout=30)
+            except IppError:
+                pass
             raise IppError(f"job {job_id} timed out (last state {state})")
         time.sleep(poll_s)

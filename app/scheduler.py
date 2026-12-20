@@ -40,8 +40,13 @@ def _render_and_print(conn: sqlite3.Connection, tile: sqlite3.Row, image: sqlite
     fmt = ipp.pick_format(info.formats)
     if fmt is None:
         raise ipp.IppError("printer accepts neither JPEG nor PDF")
-    margin = ipp.effective_margin_mm(info, db.get_setting(conn, "fallback_margin_mm"))
-    pattern_mm = db.get_setting(conn, "pattern_width_mm")
+    # margin and pattern width are fixed per image, so every tile of a poster lines up
+    margin = image["margin_mm"]
+    if margin is None:
+        margin = ipp.effective_margin_mm(info, db.get_setting(conn, "fallback_margin_mm"))
+        with conn:
+            conn.execute("UPDATE images SET margin_mm=? WHERE id=?", (margin, image["id"]))
+    pattern_mm = image["pattern_mm"]
     with Image.open(config.images_dir() / image["filename"]) as src:
         layout = tiling.fixed_layout(src.width, src.height, image["rows"], image["cols"],
                                      image["tile_orientation"], margin, pattern_mm)
@@ -112,7 +117,7 @@ async def tick(conn: sqlite3.Connection, now: datetime) -> None:
     if next_run is None:
         db.set_setting(conn, "next_run", next_slot(schedule, tz, now).isoformat())
         return
-    if now >= datetime.fromisoformat(next_run):
+    if now >= datetime.fromisoformat(next_run) and not PRINT_LOCK.locked():
         # advance first, so a failing print does not re-fire on every tick
         db.set_setting(conn, "next_run", next_slot(schedule, tz, now).isoformat())
         await print_tile(conn, now=now)
