@@ -1,0 +1,10 @@
+{
+    NAME "Get printer attributes"
+    OPERATION Get-Printer-Attributes
+    GROUP operation-attributes-tag
+    ATTR charset attributes-charset utf-8
+    ATTR naturalLanguage attributes-natural-language en
+    ATTR uri printer-uri $uri
+    ATTR keyword requested-attributes printer-state,printer-state-reasons,document-format-supported,media-top-margin-supported,media-bottom-margin-supported,media-left-margin-supported,media-right-margin-supported,marker-names,marker-colors,marker-levels,printer-make-and-model
+    STATUS successful-ok
+}

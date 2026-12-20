@@ -1,0 +1,12 @@
+{
+    NAME "Get job attributes"
+    OPERATION Get-Job-Attributes
+    GROUP operation-attributes-tag
+    ATTR charset attributes-charset utf-8
+    ATTR naturalLanguage attributes-natural-language en
+    ATTR uri printer-uri $uri
+    ATTR integer job-id $job_id
+    ATTR name requesting-user-name upk
+    ATTR keyword requested-attributes job-state,job-state-reasons
+    STATUS successful-ok
+}

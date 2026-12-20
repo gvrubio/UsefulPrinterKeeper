@@ -1,0 +1,18 @@
+{
+    NAME "Print job"
+    OPERATION Print-Job
+    GROUP operation-attributes-tag
+    ATTR charset attributes-charset utf-8
+    ATTR naturalLanguage attributes-natural-language en
+    ATTR uri printer-uri $uri
+    ATTR name requesting-user-name upk
+    ATTR name job-name $job_name
+    ATTR mimeMediaType document-format $format
+    GROUP job-attributes-tag
+    ATTR keyword media iso_a4_210x297mm
+    ATTR keyword print-color-mode color
+    FILE $filename
+    STATUS successful-ok
+    STATUS successful-ok-ignored-or-substituted-attributes
+    EXPECT job-id OF-TYPE integer
+}
