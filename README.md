@@ -27,6 +27,18 @@ It works with any network printer that speaks **IPP** (IPP Everywhere / AirPrint
 - Login page with one user account, HTTPS through Caddy with a self-signed certificate.
 - Keeps the last 6 finished images; older ones are deleted.
 
+## Screenshots
+
+Demo data with generated pictures and a simulated printer.
+
+| Dashboard: the puzzle so far | A tile with its test-pattern frame |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Tile preview](docs/screenshots/tile.png) |
+| **Image queue** | **History** |
+| ![Images](docs/screenshots/images.png) | ![History](docs/screenshots/history.png) |
+
+![Settings](docs/screenshots/settings.png)
+
 ## Quick start
 
 You need Docker with the Compose plugin (`docker compose version` must work; on Arch:

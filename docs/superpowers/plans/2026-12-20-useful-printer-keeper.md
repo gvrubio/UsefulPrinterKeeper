@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, FastAPI, uvicorn, Jinja2, python-multipart, Pillow, `ipptool` (Debian package `cups-ipp-utils`), SQLite (stdlib), pytest + httpx, Docker, docker-compose, Caddy 2.
 
-**Spec:** `UserSpecs.md` (original text plus answers to Q1–Q36). Executors read both documents.
+**Spec:** the author's requirements notes (original text plus answers to Q1–Q36; kept private).
 
 ## Global Constraints
 
@@ -81,7 +81,7 @@ tests/
 - [ ] **Step 2: Run** `pytest tests/test_db.py -v`. Expected: FAIL (module missing).
 - [ ] **Step 3: Implement** `pyproject.toml` (deps: fastapi, uvicorn[standard], jinja2, python-multipart, pillow, itsdangerous (for Starlette SessionMiddleware); dev: pytest, httpx; `license = "GPL-3.0-or-later"`), `config.py`, `db.py`.
 - [ ] **Step 4: Run** `pytest -v`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat: project scaffold, sqlite schema and settings` (include `UserSpecs.md` and this plan).
+- [ ] **Step 5: Commit** `feat: project scaffold, sqlite schema and settings` (include this plan).
 
 ---
 
