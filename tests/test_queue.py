@@ -155,3 +155,49 @@ def test_pattern_width_locked_at_upload(conn, sample_image):
     db.set_setting(conn, "pattern_width_mm", 12.0)
     img = conn.execute("SELECT * FROM images WHERE id=?", (image_id,)).fetchone()
     assert img["pattern_mm"] == 8.0 and img["margin_mm"] is None
+
+
+# --- editing an image before it prints ---
+
+def test_update_image_regenerates_tiles(conn, sample_image):
+    image_id, _ = queue.add_image(conn, sample_image(3000, 2000), "Old", 2, 3)
+    dpi = queue.update_image(conn, image_id, "New", 1, 2, 10.0)
+    img = conn.execute("SELECT * FROM images WHERE id=?", (image_id,)).fetchone()
+    assert img["title"] == "New" and img["pattern_mm"] == 10.0
+    assert img["rows"] * img["cols"] == 2
+    assert conn.execute("SELECT COUNT(*) FROM tiles WHERE image_id=?", (image_id,)).fetchone()[0] == 2
+    assert dpi > 0
+
+
+def test_update_image_refused_after_print(conn, sample_image):
+    image_id, _ = queue.add_image(conn, sample_image(3000, 2000), "A", 2, 3)
+    queue.mark_printed(conn, queue.next_tile(conn)["id"])
+    assert not queue.can_edit(conn, image_id)
+    with pytest.raises(ValueError, match="printed"):
+        queue.update_image(conn, image_id, "B", 1, 1, 8.0)
+    assert conn.execute("SELECT title FROM images WHERE id=?", (image_id,)).fetchone()[0] == "A"
+
+
+def test_update_image_resets_failures_and_retry(conn, sample_image):
+    image_id, _ = queue.add_image(conn, sample_image(3000, 2000), "A", 1, 2)
+    t = queue.next_tile(conn)
+    queue.log_job(conn, t["id"], "s", "f", "error", "printer off")
+    queue.mark_failed(conn, t["id"])
+    conn.execute("INSERT INTO retry(id, tile_id, deadline, next_attempt) VALUES(1, ?, 'x', 'y')", (t["id"],))
+    conn.execute("UPDATE images SET margin_mm=4 WHERE id=?", (image_id,))
+    conn.commit()
+    assert queue.can_edit(conn, image_id)
+    queue.update_image(conn, image_id, "A", 1, 3, 8.0)
+    assert conn.execute("SELECT COUNT(*) FROM retry").fetchone()[0] == 0
+    assert conn.execute("SELECT margin_mm FROM images WHERE id=?", (image_id,)).fetchone()[0] is None
+    assert {r[0] for r in conn.execute("SELECT status FROM tiles WHERE image_id=?", (image_id,))} == {"pending"}
+
+
+def test_update_image_validates(conn, sample_image):
+    image_id, _ = queue.add_image(conn, sample_image(3000, 2000), "A", 2, 3)
+    with pytest.raises(ValueError):
+        queue.update_image(conn, image_id, "A", 0, 3, 8.0)
+    with pytest.raises(ValueError):
+        queue.update_image(conn, image_id, "A", 2, 3, 100.0)
+    with pytest.raises(ValueError):
+        queue.update_image(conn, image_id, "", 2, 3, 8.0)

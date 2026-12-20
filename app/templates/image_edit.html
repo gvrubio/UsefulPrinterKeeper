@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ im.title }}{% endblock %}
+{% block content %}
+<h1>Edit image</h1>
+<img class="thumb large" src="/images/{{ im.id }}/thumb.jpg" alt="">
+<form method="post" action="/images/{{ im.id }}/edit" class="narrow">
+  <label>Title <input name="title" value="{{ form.title }}" required></label>
+  <label>Rows <input type="number" name="rows" min="1" max="20" value="{{ form.rows }}" required></label>
+  <label>Columns <input type="number" name="cols" min="1" max="20" value="{{ form.cols }}" required></label>
+  <label>Test pattern width (mm) <input type="number" step="0.5" min="2" max="30" name="pattern_mm" value="{{ form.pattern_mm }}" required></label>
+  <p class="hint">Saving rebuilds the tiles. The grid may be turned (e.g. 2×3 → 3×2) and the sheets set to
+    portrait or landscape, whichever prints the image biggest. This is only possible until the first tile prints.</p>
+  <div class="actions"><button>Save</button> <a class="button secondary" href="/images">Cancel</a></div>
+</form>
+{% endblock %}

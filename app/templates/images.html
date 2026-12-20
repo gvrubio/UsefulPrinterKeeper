@@ -24,6 +24,7 @@
     <td>{{ x.done }}/{{ x.total }}</td>
     <td>{{ x.im.status }}</td>
     <td class="actions">
+      {% if x.editable %}<a class="button secondary" href="/images/{{ x.im.id }}/edit">Edit</a>{% endif %}
       {% if x.im.status != 'complete' %}
       <form method="post" action="/images/{{ x.im.id }}/up"><button class="secondary" aria-label="Move up">↑</button></form>
       <form method="post" action="/images/{{ x.im.id }}/down"><button class="secondary" aria-label="Move down">↓</button></form>

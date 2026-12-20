@@ -231,3 +231,43 @@ def test_print_now_while_busy_says_busy(logged_in):
 def test_caddy_limits_body():
     from pathlib import Path
     assert "max_size" in Path("Caddyfile").read_text()
+
+
+# --- editing an image before it prints ---
+
+def _image_id():
+    return db.connect().execute("SELECT id FROM images ORDER BY id DESC").fetchone()[0]
+
+
+def test_edit_image(logged_in):
+    _upload(logged_in)
+    image_id = _image_id()
+    assert f'href="/images/{image_id}/edit"' in logged_in.get("/images").text
+    form = logged_in.get(f"/images/{image_id}/edit")
+    assert form.status_code == 200 and 'name="pattern_mm"' in form.text
+    r = logged_in.post(f"/images/{image_id}/edit", data={"title": "Renamed", "rows": "1", "cols": "2", "pattern_mm": "6"})
+    assert r.status_code == 303
+    img = db.connect().execute("SELECT * FROM images WHERE id=?", (image_id,)).fetchone()
+    assert img["title"] == "Renamed" and img["rows"] * img["cols"] == 2 and img["pattern_mm"] == 6.0
+
+
+def test_edit_image_refused_after_print(logged_in):
+    from app import queue
+    _upload(logged_in)
+    image_id = _image_id()
+    conn = db.connect()
+    queue.mark_printed(conn, queue.next_tile(conn)["id"])
+    assert f'href="/images/{image_id}/edit"' not in logged_in.get("/images").text
+    assert logged_in.get(f"/images/{image_id}/edit").status_code == 409
+    r = logged_in.post(f"/images/{image_id}/edit", data={"title": "X", "rows": "1", "cols": "1", "pattern_mm": "8"})
+    assert r.status_code == 409
+
+
+def test_edit_image_bad_values(logged_in):
+    _upload(logged_in)
+    r = logged_in.post(f"/images/{_image_id()}/edit", data={"title": "X", "rows": "0", "cols": "1", "pattern_mm": "8"})
+    assert r.status_code == 400 and "Rows" in r.text
+
+
+def test_edit_unknown_image_404(logged_in):
+    assert logged_in.get("/images/999/edit").status_code == 404

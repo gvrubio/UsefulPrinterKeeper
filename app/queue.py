@@ -49,9 +49,13 @@ def _store(src: Path, dest: Path, orientation: int) -> None:
         fixed.save(dest, im.format, **({"quality": 95} if im.format == "JPEG" else {}))
 
 
-def add_image(conn: sqlite3.Connection, src_path: Path, title: str, rows: int, cols: int) -> tuple[int, float]:
+def _check_grid(rows: int, cols: int) -> None:
     if not (1 <= rows <= 20 and 1 <= cols <= 20):
         raise ValueError("Rows and columns must be between 1 and 20")
+
+
+def add_image(conn: sqlite3.Connection, src_path: Path, title: str, rows: int, cols: int) -> tuple[int, float]:
+    _check_grid(rows, cols)
     w, h, ext, orientation = _inspect(src_path)
     pattern_mm = db.get_setting(conn, "pattern_width_mm")
     layout = tiling.plan_layout(w, h, rows, cols, db.get_setting(conn, "fallback_margin_mm"), pattern_mm)
@@ -74,6 +78,40 @@ def add_image(conn: sqlite3.Connection, src_path: Path, title: str, rows: int, c
     finally:
         staged.unlink(missing_ok=True)
     return image_id, tiling.effective_dpi(layout)
+
+
+def can_edit(conn: sqlite3.Connection, image_id: int) -> bool:
+    """An image can be re-gridded only while none of its tiles is on paper."""
+    return conn.execute("SELECT 1 FROM tiles WHERE image_id=? AND status='printed' LIMIT 1",
+                        (image_id,)).fetchone() is None
+
+
+def update_image(conn: sqlite3.Connection, image_id: int, title: str, rows: int, cols: int,
+                 pattern_mm: float) -> float:
+    """Change title, grid and pattern width of an unprinted image; rebuilds its tiles. Returns DPI."""
+    title = title.strip()
+    if not title:
+        raise ValueError("Title is required")
+    _check_grid(rows, cols)
+    if not 2 <= pattern_mm <= 30:
+        raise ValueError("Pattern width must be between 2 and 30 mm")
+    img = conn.execute("SELECT * FROM images WHERE id=?", (image_id,)).fetchone()
+    if img is None:
+        raise KeyError(image_id)
+    if not can_edit(conn, image_id):
+        raise ValueError("This image already has printed tiles; its grid can't change any more")
+    with Image.open(config.images_dir() / img["filename"]) as im:
+        w, h = im.size
+    layout = tiling.plan_layout(w, h, rows, cols, db.get_setting(conn, "fallback_margin_mm"), pattern_mm)
+    with conn:
+        conn.execute("DELETE FROM retry WHERE tile_id IN (SELECT id FROM tiles WHERE image_id=?)", (image_id,))
+        conn.execute("DELETE FROM tiles WHERE image_id=?", (image_id,))  # jobs go with them (cascade)
+        conn.execute("UPDATE images SET title=?, rows=?, cols=?, tile_orientation=?, pattern_mm=?, "
+                     "margin_mm=NULL, status='queued', completed_at=NULL WHERE id=?",
+                     (title, layout.rows, layout.cols, layout.orientation, pattern_mm, image_id))
+        conn.executemany("INSERT INTO tiles(image_id, row, col) VALUES(?, ?, ?)",
+                         [(image_id, r, c) for r in range(layout.rows) for c in range(layout.cols)])
+    return tiling.effective_dpi(layout)
 
 
 def delete_image(conn: sqlite3.Connection, image_id: int) -> None:

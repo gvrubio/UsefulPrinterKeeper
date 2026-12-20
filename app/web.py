@@ -359,7 +359,8 @@ def create_app() -> FastAPI:
             p = puzzle(conn, im)
             done = sum(t["t"]["status"] in ("printed", "skipped") for t in p["tiles"])
             items.append({"im": im, "dpi": p["dpi"], "low": p["dpi"] < min_dpi, "size": p["size_cm"],
-                          "done": done, "total": len(p["tiles"])})
+                          "done": done, "total": len(p["tiles"]),
+                          "editable": not any(t["t"]["status"] == "printed" for t in p["tiles"])})
         return page(request, "images.html", status, items=items, error=error,
                     rows=db.get_setting(conn, "default_rows"), cols=db.get_setting(conn, "default_cols"),
                     min_dpi=min_dpi)
@@ -413,6 +414,41 @@ def create_app() -> FastAPI:
                     part.replace(path)
             await asyncio.to_thread(make)
         return FileResponse(path, media_type="image/jpeg")
+
+    def editable_image(conn, image_id: int):
+        im = conn.execute("SELECT * FROM images WHERE id=?", (image_id,)).fetchone()
+        if im is None:
+            raise HTTPException(404)
+        if not queue.can_edit(conn, image_id):
+            raise HTTPException(409, "This image already has printed tiles; its grid can't change any more.")
+        return im
+
+    def edit_page(request, im, status=200, error=None, form=None):
+        return page(request, "image_edit.html", status, im=im, error=error,
+                    form=form or {"title": im["title"], "rows": im["rows"], "cols": im["cols"],
+                                  "pattern_mm": im["pattern_mm"]})
+
+    @app.get("/images/{image_id}/edit")
+    def image_edit_form(request: Request, conn: Conn, user: User, image_id: int):
+        return edit_page(request, editable_image(conn, image_id))
+
+    @app.post("/images/{image_id}/edit")
+    def image_edit(request: Request, conn: Conn, user: User, image_id: int,
+                   title: Annotated[str, Form()] = "", rows: Annotated[str, Form()] = "",
+                   cols: Annotated[str, Form()] = "", pattern_mm: Annotated[str, Form()] = ""):
+        im = editable_image(conn, image_id)
+        if scheduler.PRINT_LOCK.locked():
+            raise HTTPException(409, "A tile is printing right now; try again in a minute.")
+        try:
+            dpi = queue.update_image(conn, image_id, title,
+                                     number(rows, 1, 20, "Rows", int), number(cols, 1, 20, "Columns", int),
+                                     number(pattern_mm, 2, 30, "Pattern width"))
+        except ValueError as e:
+            form = {"title": title, "rows": rows, "cols": cols, "pattern_mm": pattern_mm}
+            return edit_page(request, im, 400, str(e), form)
+        warn = " Warning: low resolution, it may look blurry." if dpi < db.get_setting(conn, "min_dpi") else ""
+        flash(request, f"“{title.strip()}” updated ({dpi:.0f} DPI).{warn}")
+        return redirect("/images")
 
     @app.post("/images/{image_id}/{action}")
     def image_action(conn: Conn, user: User, image_id: int, action: str):
