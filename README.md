@@ -1,4 +1,4 @@
-# UsefulPrinterKeeper
+# UPK - Useful Printer Keeper
 
 Inkjet printers that sit unused dry out their nozzles. UsefulPrinterKeeper prints a page on a
 schedule (for example twice a week), and makes those pages worth keeping: each print is one A4
